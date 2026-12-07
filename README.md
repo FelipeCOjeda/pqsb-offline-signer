@@ -33,3 +33,8 @@ python3 pqsb_offline_signer.py
 
 Depois de assinar, ele mostra a transação em hex e o txid para transmissão
 manual. O app **não** faz broadcast.
+
+## Windows
+
+Use os arquivos `install-windows.bat` e `run-windows.bat`. Veja
+[`WINDOWS.md`](WINDOWS.md).

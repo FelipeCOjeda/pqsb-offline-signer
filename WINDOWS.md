@@ -1,0 +1,63 @@
+# Usar no Windows via WSL2
+
+O assinador roda dentro do WSL2.
+
+## 1. Instale o WSL2
+
+Abra o PowerShell como administrador e rode:
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+Reinicie o Windows se for pedido.
+
+## 2. Baixe os arquivos
+
+Baixe deste repositório:
+
+- `install-windows.bat`
+- `run-windows.bat`
+
+Coloque os dois na mesma pasta do Windows.
+
+## 3. Instale tudo
+
+Clique duas vezes em `install-windows.bat`.
+
+Ele vai:
+
+1. Instalar Python, Tkinter, git e compilador.
+2. Clonar o PQSB em `~/PQSB`.
+3. Compilar o solver.
+4. Clonar este assinador em `~/pqsb-offline-signer`.
+
+## 4. Abrir o assinador
+
+Clique duas vezes em `run-windows.bat`.
+
+O GUI abre pela interface gráfica do WSLg.
+
+Se a janela não abrir, rode manualmente dentro do Ubuntu:
+
+```bash
+cd ~/pqsb-offline-signer
+python3 pqsb_offline_signer.py
+```
+
+## 5. Usar
+
+No campo **Pasta do PQSB**, use:
+
+```text
+~/PQSB/pqai-btc-everything/implementation-app
+```
+
+Os outros campos são:
+
+- lock.json
+- funding transaction em hex
+- outpoint
+- valor
+- destino
+- taxa
