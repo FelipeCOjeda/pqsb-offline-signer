@@ -10,6 +10,52 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 import hashlib
+import json
+import tempfile
+import urllib.request
+
+
+CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+
+
+def bech32_polymod(values):
+    generator = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]
+    chk = 1
+    for value in values:
+        top = chk >> 25
+        chk = ((chk & 0x1FFFFFF) << 5) ^ value
+        for i, g in enumerate(generator):
+            if (top >> i) & 1:
+                chk ^= g
+    return chk
+
+
+def hrp_expand(hrp):
+    return [ord(c) >> 5 for c in hrp] + [0] + [ord(c) & 31 for c in hrp]
+
+
+def convertbits(data, frombits, tobits, pad=True):
+    acc = 0
+    bits = 0
+    ret = []
+    maxv = (1 << tobits) - 1
+    for value in data:
+        acc = (acc << frombits) | value
+        bits += frombits
+        while bits >= tobits:
+            bits -= tobits
+            ret.append((acc >> bits) & maxv)
+    if pad and bits:
+        ret.append((acc << (tobits - bits)) & maxv)
+    return ret
+
+
+def p2wsh_address(script_hex):
+    program = sha256(bytes.fromhex(script_hex))
+    data = [0] + convertbits(program, 8, 5, True)
+    mod = bech32_polymod(hrp_expand("bc") + data + [0] * 6) ^ 1
+    checksum = [(mod >> (5 * (5 - i))) & 31 for i in range(6)]
+    return "bc1" + "".join(CHARSET[d] for d in data + checksum)
 
 
 def sha256(data: bytes) -> bytes:
@@ -142,6 +188,9 @@ class PqsbOfflineSigner(tk.Tk):
         self.dest_var = tk.StringVar()
         self.fee_var = tk.StringVar()
         self.detected_var = tk.StringVar(value="")
+        self.utxo_var = tk.StringVar(value="")
+        self.utxos = []
+        self.auto_funding_path = None
         self.raw_var = tk.StringVar()
         self.txid_var = tk.StringVar()
 
@@ -159,6 +208,13 @@ class PqsbOfflineSigner(tk.Tk):
 
         self._label_entry(form, 3, "Endereço de destino", self.dest_var)
         self._label_entry(form, 4, "Taxa total (sats)", self.fee_var)
+
+        online = ttk.Frame(self)
+        online.pack(fill="x", **pad)
+        ttk.Button(online, text="Buscar saldo online", command=self.load_balance_online).pack(side="left")
+        ttk.Combobox(online, textvariable=self.utxo_var, state="readonly", width=110).pack(side="left", padx=8, fill="x", expand=True)
+        self.utxo_combo = online.winfo_children()[-1]
+        self.utxo_combo.bind("<<ComboboxSelected>>", lambda _event: self._select_online_utxo(self.utxo_combo.current()))
 
         detected = ttk.Frame(self)
         detected.pack(fill="x", **pad)
@@ -215,6 +271,50 @@ class PqsbOfflineSigner(tk.Tk):
         self.clipboard_append(value)
         self.update()
 
+    def load_balance_online(self) -> None:
+        lock_path = pathlib.Path(self.lock_var.get().strip()).expanduser()
+        if not lock_path.is_file():
+            messagebox.showerror("Lock ausente", "Selecione o lock.json antes de buscar o saldo.")
+            return
+        try:
+            lock_data = json.loads(lock_path.read_text())
+            address = p2wsh_address(lock_data["script"])
+            with urllib.request.urlopen(f"https://mempool.space/api/address/{address}/utxo", timeout=20) as resp:
+                utxos = json.loads(resp.read().decode())
+            if not utxos:
+                messagebox.showinfo("Sem saldo", "Nenhum UTXO encontrado para este cofre.")
+                return
+            self.utxos = [
+                {
+                    "txid": u["txid"],
+                    "vout": u["vout"],
+                    "value": u["value"],
+                }
+                for u in utxos
+            ]
+            labels = [f"{u['txid']}:{u['vout']} · {u['value']} sats" for u in self.utxos]
+            self.utxo_combo.configure(values=labels)
+            self.utxo_var.set(labels[0])
+            self._select_online_utxo(0)
+        except Exception as exc:
+            messagebox.showerror("Falha ao buscar saldo", str(exc))
+
+    def _select_online_utxo(self, index: int) -> None:
+        if not self.utxos:
+            return
+        utxo = self.utxos[index]
+        outpoint = f"{utxo['txid']}:{utxo['vout']}"
+        amount = utxo["value"]
+        self.detected_var.set(f"{outpoint} · {amount} sats")
+        with urllib.request.urlopen(f"https://mempool.space/api/tx/{utxo['txid']}/hex", timeout=20) as resp:
+            funding_hex = resp.read().decode().strip()
+        handle = tempfile.NamedTemporaryFile("w", delete=False, suffix=".hex")
+        handle.write(funding_hex)
+        handle.close()
+        self.auto_funding_path = pathlib.Path(handle.name)
+        self.funding_var.set("")
+        self._log(f"Funding carregado online: {outpoint}")
+
     def _log(self, text: str) -> None:
         self.log.configure(state="normal")
         self.log.insert("end", text + "\n")
@@ -224,7 +324,13 @@ class PqsbOfflineSigner(tk.Tk):
     def sign(self) -> None:
         repo = pathlib.Path(self.repo_var.get().strip()).expanduser()
         lock_path = pathlib.Path(self.lock_var.get().strip()).expanduser()
-        funding_path = pathlib.Path(self.funding_var.get().strip()).expanduser()
+        manual_funding = self.funding_var.get().strip()
+        if manual_funding:
+            funding_path = pathlib.Path(manual_funding).expanduser()
+        elif self.auto_funding_path and self.auto_funding_path.is_file():
+            funding_path = self.auto_funding_path
+        else:
+            funding_path = None
         destination = self.dest_var.get().strip()
 
         try:
@@ -239,8 +345,8 @@ class PqsbOfflineSigner(tk.Tk):
         if not lock_path.is_file():
             messagebox.showerror("Lock ausente", "Selecione o lock.json do cofre.")
             return
-        if not funding_path.is_file():
-            messagebox.showerror("Funding ausente", "Selecione o arquivo hex da transação de funding.")
+        if funding_path is None or not funding_path.is_file():
+            messagebox.showerror("Funding ausente", "Selecione o funding ou use Buscar saldo online.")
             return
         if not destination:
             messagebox.showerror("Destino ausente", "Informe o endereço de destino.")
