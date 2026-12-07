@@ -57,7 +57,7 @@ Os outros campos são:
 
 - lock.json
 - funding transaction em hex
-- outpoint
-- valor
 - destino
 - taxa
+
+O outpoint e o valor são identificados automaticamente.

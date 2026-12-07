@@ -26,10 +26,11 @@ python3 pqsb_offline_signer.py
 - Pasta do PQSB.
 - `lock.json` do cofre.
 - Arquivo hex da transação de funding.
-- Outpoint `txid:vout`.
-- Valor do UTXO em sats.
 - Endereço de destino.
 - Taxa em sats.
+
+O `txid:vout` e o valor do UTXO são identificados automaticamente a partir do
+funding e do lock.
 
 Depois de assinar, ele mostra a transação em hex e o txid para transmissão
 manual. O app **não** faz broadcast.
