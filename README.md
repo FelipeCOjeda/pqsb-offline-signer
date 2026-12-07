@@ -25,16 +25,12 @@ python3 pqsb_offline_signer.py
 
 - Pasta do PQSB.
 - `lock.json` do cofre.
-- Arquivo hex da transação de funding, **ou** use o botão **Buscar saldo online**.
 - Endereço de destino.
 - Taxa em sats.
 
-O `txid:vout` e o valor do UTXO são identificados automaticamente a partir do
-funding e do lock.
-
-No modo online, o app consulta o saldo do endereço, lista os UTXOs e baixa o
-funding sozinho. No modo offline, você carrega o funding manualmente e o app
-identifica o UTXO.
+Ao carregar o lock, o app tenta buscar o saldo online e baixa o funding
+automaticamente. Se estiver offline, use o botão **Funding manual (offline)**.
+O `txid:vout` e o valor são identificados automaticamente.
 
 Depois de assinar, ele mostra a transação em hex e o txid para transmissão
 manual. O app **não** faz broadcast.

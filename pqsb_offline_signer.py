@@ -203,15 +203,15 @@ class PqsbOfflineSigner(tk.Tk):
         form.pack(fill="x", **pad)
 
         self._file_row(form, 0, "Caminho do PQSB (implementation-app)", self.repo_var, directory=True)
-        self._file_row(form, 1, "lock.json do cofre", self.lock_var, filetypes=[("JSON", "*.json")])
-        self._file_row(form, 2, "Funding transaction (hex)", self.funding_var, filetypes=[("Hex", "*.hex *.txt")])
+        self._file_row(form, 1, "lock.json do cofre", self.lock_var, filetypes=[("JSON", "*.json")], on_select=lambda: self.after(100, self.load_balance_online))
 
-        self._label_entry(form, 3, "Endereço de destino", self.dest_var)
-        self._label_entry(form, 4, "Taxa total (sats)", self.fee_var)
+        self._label_entry(form, 2, "Endereço de destino", self.dest_var)
+        self._label_entry(form, 3, "Taxa total (sats)", self.fee_var)
 
         online = ttk.Frame(self)
         online.pack(fill="x", **pad)
-        ttk.Button(online, text="Buscar saldo online", command=self.load_balance_online).pack(side="left")
+        ttk.Button(online, text="Atualizar saldo online", command=self.load_balance_online).pack(side="left")
+        ttk.Button(online, text="Funding manual (offline)", command=self.load_funding_manual).pack(side="left", padx=8)
         ttk.Combobox(online, textvariable=self.utxo_var, state="readonly", width=110).pack(side="left", padx=8, fill="x", expand=True)
         self.utxo_combo = online.winfo_children()[-1]
         self.utxo_combo.bind("<<ComboboxSelected>>", lambda _event: self._select_online_utxo(self.utxo_combo.current()))
@@ -239,14 +239,14 @@ class PqsbOfflineSigner(tk.Tk):
         ttk.Entry(result, textvariable=self.txid_var, width=100).grid(row=3, column=0, sticky="ew", padx=8, pady=4)
         result.columnconfigure(0, weight=1)
 
-    def _file_row(self, parent: ttk.Frame, row: int, label: str, var: tk.StringVar, *, directory: bool = False, filetypes=None) -> None:
+    def _file_row(self, parent: ttk.Frame, row: int, label: str, var: tk.StringVar, *, directory: bool = False, filetypes=None, on_select=None) -> None:
         ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=8, pady=4)
         entry = ttk.Entry(parent, textvariable=var, width=90)
         entry.grid(row=row, column=1, sticky="ew", padx=8, pady=4)
         ttk.Button(
             parent,
             text="...",
-            command=lambda: self._browse(var, directory=directory, filetypes=filetypes),
+            command=lambda: self._browse(var, directory=directory, filetypes=filetypes, on_select=on_select),
         ).grid(row=row, column=2, padx=8, pady=4)
         parent.columnconfigure(1, weight=1)
 
@@ -255,13 +255,15 @@ class PqsbOfflineSigner(tk.Tk):
         ttk.Entry(parent, textvariable=var, width=90).grid(row=row, column=1, sticky="ew", padx=8, pady=4)
         parent.columnconfigure(1, weight=1)
 
-    def _browse(self, var: tk.StringVar, *, directory: bool = False, filetypes=None) -> None:
+    def _browse(self, var: tk.StringVar, *, directory: bool = False, filetypes=None, on_select=None) -> None:
         if directory:
             value = filedialog.askdirectory(title="Selecione a pasta do PQSB")
         else:
             value = filedialog.askopenfilename(title="Selecione o arquivo", filetypes=filetypes or [])
         if value:
             var.set(value)
+            if on_select:
+                on_select()
 
     def _copy(self, value: str) -> None:
         if not value:
@@ -298,6 +300,14 @@ class PqsbOfflineSigner(tk.Tk):
             self._select_online_utxo(0)
         except Exception as exc:
             messagebox.showerror("Falha ao buscar saldo", str(exc))
+
+    def load_funding_manual(self) -> None:
+        value = filedialog.askopenfilename(title="Selecione o funding transaction em hex", filetypes=[("Hex", "*.hex *.txt")])
+        if not value:
+            return
+        self.funding_var.set(value)
+        self.auto_funding_path = pathlib.Path(value)
+        self._log(f"Funding manual carregado: {value}")
 
     def _select_online_utxo(self, index: int) -> None:
         if not self.utxos:

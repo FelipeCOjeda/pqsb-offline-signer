@@ -56,11 +56,10 @@ No campo **Pasta do PQSB**, use:
 Os outros campos são:
 
 - lock.json
-- funding transaction em hex, ou use **Buscar saldo online**
 - destino
 - taxa
 
 O outpoint e o valor são identificados automaticamente.
 
-No modo online, o saldo é consultado na mempool.space e o funding é baixado
-automaticamente.
+Ao carregar o lock, o saldo é consultado online e o funding é baixado
+automaticamente. No modo offline, use **Funding manual**.
