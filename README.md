@@ -1,0 +1,35 @@
+# PQSB Offline Signer
+
+GUI local para assinar cofres PQSB-segwit sem depender de servidor online.
+
+## Pré-requisitos
+
+- Linux ou macOS.
+- Python 3.12 ou superior.
+- Tkinter instalado.
+- Repositório PQSB do Espresso:
+
+```bash
+git clone https://github.com/EspressoSystems/PQSB.git
+cd PQSB/pqai-btc-everything/implementation-app
+solver/build.sh
+```
+
+## Executar
+
+```bash
+python3 pqsb_offline_signer.py
+```
+
+## O que ele pede
+
+- Pasta do PQSB.
+- `lock.json` do cofre.
+- Arquivo hex da transação de funding.
+- Outpoint `txid:vout`.
+- Valor do UTXO em sats.
+- Endereço de destino.
+- Taxa em sats.
+
+Depois de assinar, ele mostra a transação em hex e o txid para transmissão
+manual. O app **não** faz broadcast.
