@@ -39,7 +39,7 @@ def main():
 
     detector = cv2.QRCodeDetector()
     cv2.namedWindow("PQSB QR Camera", cv2.WINDOW_NORMAL)
-    cv2.resizeWindow("PQSB QR Camera", 960, 540)
+    cv2.resizeWindow("PQSB QR Camera", 640, 360)
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     print(f"Camera: {width}x{height}")
