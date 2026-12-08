@@ -35,7 +35,7 @@ def decode_qr_frame(text: str):
         return None
 
 
-def encode_qr_frames(payload: str, chunk_size: int = 700):
+def encode_qr_frames(payload: str, chunk_size: int = 400):
     data = payload.encode("utf-8")
     chunks = [data[i:i + chunk_size] for i in range(0, len(data), chunk_size)]
     return [
