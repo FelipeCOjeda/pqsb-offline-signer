@@ -31,6 +31,8 @@ def main():
     if not cap.isOpened():
         print("ERRO: nao consegui abrir a camera do Windows.")
         return 1
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
 
     detector = cv2.QRCodeDetector()
     frames = {}
@@ -39,7 +41,7 @@ def main():
         ok, frame = cap.read()
         if not ok:
             continue
-        data, _, _ = detector.detectAndDecode(frame)
+        data = try_decode(detector, frame)
         if data:
             decoded = decode_frame(data)
             if decoded:
@@ -60,6 +62,29 @@ def main():
     cv2.destroyAllWindows()
     print("Cancelado.")
     return 1
+
+
+def try_decode(detector, frame):
+    data, points, _ = detector.detectAndDecode(frame)
+    if data:
+        return data
+    if points is None:
+        return ""
+
+    pts = points.reshape(-1, 2)
+    x, y, w, h = cv2.boundingRect(pts)
+    pad_x = int(w * 0.25)
+    pad_y = int(h * 0.25)
+    x0 = max(0, x - pad_x)
+    y0 = max(0, y - pad_y)
+    x1 = min(frame.shape[1], x + w + pad_x)
+    y1 = min(frame.shape[0], y + h + pad_y)
+    crop = frame[y0:y1, x0:x1]
+    if crop.size == 0:
+        return ""
+    crop = cv2.resize(crop, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
+    data2, _, _ = detector.detectAndDecode(crop)
+    return data2 or ""
 
 
 if __name__ == "__main__":
