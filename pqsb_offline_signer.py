@@ -284,6 +284,8 @@ class PqsbOfflineSigner(tk.Tk):
     def load_balance_online(self) -> None:
         try:
             lock_data = self._lock_data_from_text()
+            if len(lock_data["script"]) % 2:
+                raise ValueError("O campo script do lock tem tamanho ímpar. Verifique se copiou o lock inteiro.")
             address = p2wsh_address(lock_data["script"])
             with urllib.request.urlopen(f"https://mempool.space/api/address/{address}/utxo", timeout=20) as resp:
                 utxos = json.loads(resp.read().decode())
@@ -311,11 +313,11 @@ class PqsbOfflineSigner(tk.Tk):
             raise ValueError("Cole o lock.json antes de continuar.")
         lock = json.loads(raw)
         if isinstance(lock.get("script"), str):
-            lock["script"] = re.sub(r"\s+", "", lock["script"])
+            lock["script"] = re.sub(r"[^0-9a-fA-F]", "", lock["script"])
         if isinstance(lock.get("key"), str):
-            lock["key"] = re.sub(r"\s+", "", lock["key"])
+            lock["key"] = re.sub(r"[^0-9a-fA-F]", "", lock["key"])
         if isinstance(lock.get("scalars"), list):
-            lock["scalars"] = [re.sub(r"\s+", "", str(v)) for v in lock["scalars"]]
+            lock["scalars"] = [re.sub(r"[^0-9a-fA-F]", "", str(v)) for v in lock["scalars"]]
         return lock
 
     def _select_online_utxo(self, index: int) -> None:
@@ -366,9 +368,11 @@ class PqsbOfflineSigner(tk.Tk):
             lock_data = self._lock_data_from_text()
             lock_path = self._write_temp(lock_data, "lock", ".json")
             lock_script_hex = lock_data["script"]
-            funding_raw = re.sub(r"\s+", "", self.funding_text.get("1.0", "end").strip())
+            funding_raw = re.sub(r"[^0-9a-fA-F]", "", self.funding_text.get("1.0", "end").strip())
             if not funding_raw:
                 raise ValueError("Cole o funding hex ou clique em Atualizar saldo online.")
+            if len(funding_raw) % 2:
+                raise ValueError("O funding hex tem tamanho ímpar. Verifique se copiou o hex inteiro.")
             funding_path = self._write_temp(funding_raw, "funding", ".hex")
             outpoint, amount = find_lock_output(funding_raw, lock_script_hex)
         except Exception as exc:
