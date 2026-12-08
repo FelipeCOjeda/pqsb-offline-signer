@@ -311,7 +311,10 @@ class PqsbOfflineSigner(tk.Tk):
         raw = self.lock_text.get("1.0", "end").strip()
         if not raw:
             raise ValueError("Cole o lock.json antes de continuar.")
-        lock = json.loads(raw)
+        start = raw.find("{")
+        if start < 0:
+            raise ValueError("Não encontrei um objeto JSON no campo do lock.")
+        lock, _ = json.JSONDecoder().raw_decode(raw[start:])
         if isinstance(lock.get("script"), str):
             lock["script"] = re.sub(r"[^0-9a-fA-F]", "", lock["script"])
         if isinstance(lock.get("key"), str):
