@@ -7,7 +7,7 @@ if errorlevel 1 (
     winget install -e --id Python.Python.3.12
 )
 
-py -3 -m pip install --upgrade opencv-python qrcode[pil]
+py -3 -m pip install --upgrade opencv-python qrcode[pil] pyzbar pillow
 
 echo.
 echo Agora use camera_qr_windows.bat para ler os QR codes.

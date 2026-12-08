@@ -92,7 +92,20 @@ def try_decode(detector, frame):
         return ""
     crop = cv2.resize(crop, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
     data2, _, _ = detector.detectAndDecode(crop)
-    return data2 or ""
+    if data2:
+        return data2
+
+    try:
+        from pyzbar.pyzbar import decode
+        from PIL import Image
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        results = decode(Image.fromarray(gray))
+        if results:
+            return results[0].data.decode("utf-8")
+    except Exception:
+        pass
+
+    return ""
 
 
 if __name__ == "__main__":
