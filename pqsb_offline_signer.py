@@ -387,6 +387,27 @@ class PqsbOfflineSigner(tk.Tk):
             cv2.destroyAllWindows()
 
     def _apply_scanned_payload(self, payload: str) -> None:
+        try:
+            data = json.loads(payload)
+        except Exception as exc:
+            self.after(0, messagebox.showerror, "QR inválido", str(exc))
+            return
+
+        if data.get("type") == "pqsb_spend_request":
+            lock = data.get("lock")
+            if not isinstance(lock, dict):
+                self.after(0, messagebox.showerror, "QR inválido", "O pedido não contém um lock válido.")
+                return
+            self.lock_text.delete("1.0", "end")
+            self.lock_text.insert("1.0", json.dumps(lock))
+            self.dest_var.set(str(data.get("destination", "")))
+            self.fee_var.set(str(data.get("fee_rate_sat_vb", "")))
+            self.funding_text.delete("1.0", "end")
+            self.funding_text.insert("1.0", str(data.get("funding_hex", "")))
+            self.detected_var.set(f"{data.get('outpoint', '')} · {data.get('amount_sats', '')} sats")
+            self._log("Pedido PQSB carregado do QR.")
+            return
+
         self.lock_text.delete("1.0", "end")
         self.lock_text.insert("1.0", payload)
         self._log("QR lido. Se for o pacote da wallet, use Atualizar saldo online.")
