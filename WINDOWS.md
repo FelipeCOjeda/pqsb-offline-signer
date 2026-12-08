@@ -60,7 +60,7 @@ Os outros campos são:
 - lock.json colado no campo de texto
 - funding hex, ou use **Atualizar saldo online**
 - destino
-- taxa
+- taxa em sat/vB
 
 O outpoint e o valor são identificados automaticamente.
 

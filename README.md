@@ -27,7 +27,7 @@ python3 pqsb_offline_signer.py
 - Cole o `lock.json` do cofre.
 - Cole o funding hex se estiver offline, ou use **Atualizar saldo online**.
 - Endereço de destino.
-- Taxa em sats.
+- Taxa em sat/vB.
 
 Ao carregar o lock, o app tenta buscar o saldo online e baixa o funding
 automaticamente. Se estiver offline, cole o funding hex manualmente.

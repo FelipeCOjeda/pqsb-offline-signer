@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 import hashlib
 import json
+import math
 import tempfile
 import urllib.request
 
@@ -219,7 +220,7 @@ class PqsbOfflineSigner(tk.Tk):
         self.funding_text.grid(row=2, column=1, columnspan=2, sticky="ew", padx=8, pady=4)
 
         self._label_entry(form, 3, "Endereço de destino", self.dest_var)
-        self._label_entry(form, 4, "Taxa total (sats)", self.fee_var)
+        self._label_entry(form, 4, "Taxa (sat/vB)", self.fee_var)
 
         online = ttk.Frame(self)
         online.pack(fill="x", **pad)
@@ -397,16 +398,16 @@ class PqsbOfflineSigner(tk.Tk):
         destination = self.dest_var.get().strip()
 
         try:
-            fee = int(self.fee_var.get().strip())
+            fee_rate = float(self.fee_var.get().strip())
         except ValueError:
-            messagebox.showerror("Valores inválidos", "Valor e taxa precisam ser números inteiros em sats.")
+            messagebox.showerror("Taxa inválida", "Informe a taxa em sat/vB.")
             return
 
         if not destination:
             messagebox.showerror("Destino ausente", "Informe o endereço de destino.")
             return
-        if fee <= 0:
-            messagebox.showerror("Taxa inválida", "Informe uma taxa positiva em sats.")
+        if fee_rate <= 0:
+            messagebox.showerror("Taxa inválida", "Informe uma taxa positiva em sat/vB.")
             return
 
         try:
@@ -421,6 +422,8 @@ class PqsbOfflineSigner(tk.Tk):
                 raise ValueError("O funding hex tem tamanho ímpar. Verifique se copiou o hex inteiro.")
             funding_path = self._write_temp(funding_raw, "funding", ".hex")
             outpoint, amount = find_lock_output(funding_raw, lock_script_hex)
+            vsize = self._vsize_for(lock_path, destination, repo)
+            fee = math.ceil(fee_rate * vsize)
         except Exception as exc:
             messagebox.showerror("Não consegui identificar o UTXO", str(exc))
             return
@@ -435,6 +438,27 @@ class PqsbOfflineSigner(tk.Tk):
         self.txid_var.set("")
         self._log("Iniciando assinatura PQSB...")
         threading.Thread(target=self._run, args=(repo, lock_path, funding_path, outpoint, amount, destination, fee), daemon=True).start()
+
+    def _vsize_for(self, lock_path: pathlib.Path, destination: str, repo: pathlib.Path) -> int:
+        code = (
+            "import sys;"
+            "sys.path.insert(0,sys.argv[1]);"
+            "from qsb2.p2wsh_pins import from_json;"
+            "from qsb2.tx import script_of_address;"
+            "d=__import__('json').load(open(sys.argv[2]));"
+            "lock=from_json(d);"
+            "print(lock.spend_vsize(script_of_address(sys.argv[3], d['network'])))"
+        )
+        proc = subprocess.run(
+            ["python3", "-c", code, str(repo), str(lock_path), destination],
+            cwd=str(repo),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if proc.returncode != 0:
+            raise ValueError(proc.stderr.strip() or "Não consegui calcular o vsize.")
+        return int(proc.stdout.strip())
 
     def _write_temp(self, content, prefix: str, suffix: str) -> pathlib.Path:
         handle = tempfile.NamedTemporaryFile("w", delete=False, prefix=prefix, suffix=suffix)
