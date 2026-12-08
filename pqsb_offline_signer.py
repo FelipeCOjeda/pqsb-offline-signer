@@ -309,7 +309,14 @@ class PqsbOfflineSigner(tk.Tk):
         raw = self.lock_text.get("1.0", "end").strip()
         if not raw:
             raise ValueError("Cole o lock.json antes de continuar.")
-        return json.loads(raw)
+        lock = json.loads(raw)
+        if isinstance(lock.get("script"), str):
+            lock["script"] = re.sub(r"\s+", "", lock["script"])
+        if isinstance(lock.get("key"), str):
+            lock["key"] = re.sub(r"\s+", "", lock["key"])
+        if isinstance(lock.get("scalars"), list):
+            lock["scalars"] = [re.sub(r"\s+", "", str(v)) for v in lock["scalars"]]
+        return lock
 
     def _select_online_utxo(self, index: int) -> None:
         if not self.utxos:
@@ -331,7 +338,12 @@ class PqsbOfflineSigner(tk.Tk):
         self.log.configure(state="disabled")
 
     def sign(self) -> None:
-        repo = pathlib.Path(self.repo_var.get().strip()).expanduser()
+        repo_value = self.repo_var.get().strip() or str(pathlib.Path.home() / "PQSB" / "pqai-btc-everything" / "implementation-app")
+        repo = pathlib.Path(repo_value).expanduser()
+        if not repo.is_dir():
+            fallback = pathlib.Path.home() / "PQSB" / "pqai-btc-everything" / "implementation-app"
+            if fallback.is_dir():
+                repo = fallback
         destination = self.dest_var.get().strip()
 
         try:
@@ -341,7 +353,7 @@ class PqsbOfflineSigner(tk.Tk):
             return
 
         if not repo.is_dir() or not (repo / "qsb2").is_dir():
-            messagebox.showerror("PQSB não encontrado", "Informe a pasta implementation-app do repositório PQSB.")
+            messagebox.showerror("PQSB não encontrado", f"Não achei qsb2 em:\n{repo}\n\nRode o install-windows.bat ou aponte para a pasta implementation-app.")
             return
         if not destination:
             messagebox.showerror("Destino ausente", "Informe o endereço de destino.")
@@ -354,7 +366,7 @@ class PqsbOfflineSigner(tk.Tk):
             lock_data = self._lock_data_from_text()
             lock_path = self._write_temp(lock_data, "lock", ".json")
             lock_script_hex = lock_data["script"]
-            funding_raw = self.funding_text.get("1.0", "end").strip()
+            funding_raw = re.sub(r"\s+", "", self.funding_text.get("1.0", "end").strip())
             if not funding_raw:
                 raise ValueError("Cole o funding hex ou clique em Atualizar saldo online.")
             funding_path = self._write_temp(funding_raw, "funding", ".hex")
