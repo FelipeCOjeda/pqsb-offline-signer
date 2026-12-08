@@ -28,9 +28,11 @@ Clique duas vezes em `install-windows.bat`.
 Ele vai:
 
 1. Instalar Python, Tkinter, git e compilador.
-2. Clonar o PQSB em `~/PQSB`.
-3. Compilar o solver.
-4. Clonar este assinador em `~/pqsb-offline-signer`.
+2. Instalar Rust.
+3. Clonar o PQSB em `~/PQSB`.
+4. Compilar o solver.
+5. Compilar o consensus verifier.
+6. Clonar este assinador em `~/pqsb-offline-signer`.
 
 ## 4. Abrir o assinador
 
