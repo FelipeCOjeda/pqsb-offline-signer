@@ -66,3 +66,8 @@ O outpoint e o valor são identificados automaticamente.
 
 Ao carregar o lock, o saldo é consultado online e o funding é baixado
 automaticamente. No modo offline, cole o funding hex.
+
+## Funciona offline?
+
+Sim. Depois de instalar o PQSB, o solver e o verifier, o GUI assina sem
+internet. No modo offline, cole o funding hex manualmente.

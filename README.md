@@ -36,6 +36,20 @@ O `txid:vout` e o valor são identificados automaticamente.
 Depois de assinar, ele mostra a transação em hex e o txid para transmissão
 manual. O app **não** faz broadcast.
 
+## Funciona offline?
+
+Sim. A assinatura é feita localmente e não depende de internet.
+
+No modo offline, você precisa ter em mãos:
+
+- o `lock.json`;
+- o funding transaction em hex;
+- o endereço de destino;
+- a taxa em sats.
+
+O botão **Atualizar saldo online** é apenas uma conveniência para buscar o
+saldo e o funding automaticamente. Sem internet, basta colar o funding hex.
+
 ## Windows
 
 Use os arquivos `install-windows.bat` e `run-windows.bat`. Veja
