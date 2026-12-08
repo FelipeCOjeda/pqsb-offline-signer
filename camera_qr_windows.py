@@ -31,10 +31,18 @@ def main():
     if not cap.isOpened():
         print("ERRO: nao consegui abrir a camera do Windows.")
         return 1
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 3840)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 2160)
+    cap.set(cv2.CAP_PROP_AUTOFOCUS, 1)
+    cap.set(cv2.CAP_PROP_FOCUS, 0)
 
     detector = cv2.QRCodeDetector()
+    cv2.namedWindow("PQSB QR Camera", cv2.WINDOW_NORMAL)
+    cv2.resizeWindow("PQSB QR Camera", 960, 540)
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    print(f"Camera: {width}x{height}")
     frames = {}
     print("Mostre os QR codes da wallet para a camera.")
     while True:
