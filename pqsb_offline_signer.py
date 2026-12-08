@@ -18,6 +18,10 @@ import urllib.request
 CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
 
 
+def clean_hex(value: str) -> str:
+    return re.sub(r"[^0-9a-fA-F]", "", value or "")
+
+
 def bech32_polymod(values):
     generator = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]
     chk = 1
@@ -284,6 +288,7 @@ class PqsbOfflineSigner(tk.Tk):
     def load_balance_online(self) -> None:
         try:
             lock_data = self._lock_data_from_text()
+            lock_data = self._ensure_script_hex(lock_data)
             if len(lock_data["script"]) % 2:
                 raise ValueError("O campo script do lock tem tamanho ímpar. Verifique se copiou o lock inteiro.")
             address = p2wsh_address(lock_data["script"])
@@ -306,6 +311,47 @@ class PqsbOfflineSigner(tk.Tk):
             self._select_online_utxo(0)
         except Exception as exc:
             messagebox.showerror("Falha ao buscar saldo", str(exc))
+
+    def _pqsb_repo(self) -> pathlib.Path:
+        value = self.repo_var.get().strip() or str(pathlib.Path.home() / "PQSB" / "pqai-btc-everything" / "implementation-app")
+        repo = pathlib.Path(value).expanduser()
+        if not repo.is_dir():
+            fallback = pathlib.Path.home() / "PQSB" / "pqai-btc-everything" / "implementation-app"
+            if fallback.is_dir():
+                repo = fallback
+        if not repo.is_dir() or not (repo / "qsb2").is_dir():
+            raise ValueError(f"PQSB não encontrado em:\n{repo}\n\nAjuste o caminho ou rode o install-windows.bat.")
+        return repo
+
+    def _ensure_script_hex(self, lock_data: dict) -> dict:
+        script = clean_hex(str(lock_data.get("script", "")))
+        if script and len(script) % 2 == 0:
+            lock_data["script"] = script
+            return lock_data
+
+        repo = self._pqsb_repo()
+        handle = tempfile.NamedTemporaryFile("w", delete=False, suffix=".json")
+        json.dump(lock_data, handle)
+        handle.close()
+        code = (
+            "import json,sys;"
+            "sys.path.insert(0,sys.argv[1]);"
+            "from qsb2.p2wsh_pins import PinLock;"
+            "d=json.load(open(sys.argv[2]));"
+            "lock=PinLock([int(x,16) for x in d['scalars']],int(d['key'],16),tuple(d['limits']),d['pins']);"
+            "print(lock.script.hex())"
+        )
+        proc = subprocess.run(
+            ["python3", "-c", code, str(repo), handle.name],
+            cwd=str(repo),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if proc.returncode != 0:
+            raise ValueError(proc.stderr.strip() or "Não consegui reconstruir o script do lock.")
+        lock_data["script"] = proc.stdout.strip()
+        return lock_data
 
     def _lock_data_from_text(self) -> dict:
         raw = self.lock_text.get("1.0", "end").strip()
@@ -343,12 +389,11 @@ class PqsbOfflineSigner(tk.Tk):
         self.log.configure(state="disabled")
 
     def sign(self) -> None:
-        repo_value = self.repo_var.get().strip() or str(pathlib.Path.home() / "PQSB" / "pqai-btc-everything" / "implementation-app")
-        repo = pathlib.Path(repo_value).expanduser()
-        if not repo.is_dir():
-            fallback = pathlib.Path.home() / "PQSB" / "pqai-btc-everything" / "implementation-app"
-            if fallback.is_dir():
-                repo = fallback
+        try:
+            repo = self._pqsb_repo()
+        except Exception as exc:
+            messagebox.showerror("PQSB não encontrado", str(exc))
+            return
         destination = self.dest_var.get().strip()
 
         try:
@@ -357,9 +402,6 @@ class PqsbOfflineSigner(tk.Tk):
             messagebox.showerror("Valores inválidos", "Valor e taxa precisam ser números inteiros em sats.")
             return
 
-        if not repo.is_dir() or not (repo / "qsb2").is_dir():
-            messagebox.showerror("PQSB não encontrado", f"Não achei qsb2 em:\n{repo}\n\nRode o install-windows.bat ou aponte para a pasta implementation-app.")
-            return
         if not destination:
             messagebox.showerror("Destino ausente", "Informe o endereço de destino.")
             return
@@ -369,6 +411,7 @@ class PqsbOfflineSigner(tk.Tk):
 
         try:
             lock_data = self._lock_data_from_text()
+            lock_data = self._ensure_script_hex(lock_data)
             lock_path = self._write_temp(lock_data, "lock", ".json")
             lock_script_hex = lock_data["script"]
             funding_raw = re.sub(r"[^0-9a-fA-F]", "", self.funding_text.get("1.0", "end").strip())
