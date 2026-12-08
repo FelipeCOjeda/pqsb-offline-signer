@@ -282,9 +282,41 @@ class PqsbOfflineSigner(tk.Tk):
         if not value:
             messagebox.showwarning("Nada para copiar", "Gere uma transação antes.")
             return
-        self.clipboard_clear()
-        self.clipboard_append(value)
-        self.update()
+        copied = False
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(value)
+            self.update()
+            copied = True
+        except Exception:
+            pass
+
+        try:
+            subprocess.run(
+                ["clip.exe"],
+                input=value,
+                text=True,
+                timeout=5,
+                check=True,
+                capture_output=True,
+            )
+            copied = True
+        except Exception:
+            pass
+
+        if not copied:
+            for cmd in (["xclip", "-selection", "clipboard"], ["wl-copy"]):
+                try:
+                    subprocess.run(cmd, input=value, text=True, timeout=5, check=True, capture_output=True)
+                    copied = True
+                    break
+                except Exception:
+                    continue
+
+        if copied:
+            self._log("Copiado para a área de transferência.")
+        else:
+            messagebox.showwarning("Não copiei", "Não encontrei uma forma de copiar no clipboard do sistema.")
 
     def load_balance_online(self) -> None:
         try:
