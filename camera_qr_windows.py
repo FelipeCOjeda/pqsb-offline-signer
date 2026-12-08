@@ -1,0 +1,66 @@
+import base64
+import json
+import pathlib
+import time
+
+import cv2
+
+PREFIX = "PQSB1"
+
+
+def decode_frame(text):
+    parts = text.strip().split("|")
+    if len(parts) != 4 or parts[0] != PREFIX:
+        return None
+    try:
+        total = int(parts[1])
+        index = int(parts[2])
+        if not (0 <= index < total):
+            return None
+        return index, total, base64.b64decode(parts[3])
+    except Exception:
+        return None
+
+
+def main():
+    out_dir = pathlib.Path.home() / "Downloads"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / "pqsb-qr-payload.json"
+
+    cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+    if not cap.isOpened():
+        print("ERRO: nao consegui abrir a camera do Windows.")
+        return 1
+
+    detector = cv2.QRCodeDetector()
+    frames = {}
+    print("Mostre os QR codes da wallet para a camera.")
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            continue
+        data, _, _ = detector.detectAndDecode(frame)
+        if data:
+            decoded = decode_frame(data)
+            if decoded:
+                index, total, chunk = decoded
+                frames[index] = chunk
+                print(f"Frame {len(frames)}/{total}")
+                if len(frames) == total:
+                    payload = b"".join(frames[i] for i in range(total)).decode("utf-8")
+                    out.write_text(payload, encoding="utf-8")
+                    print(f"OK: {out}")
+                    cap.release()
+                    return 0
+        cv2.imshow("PQSB QR Camera", frame)
+        if cv2.waitKey(1) & 0xFF == 27:
+            break
+
+    cap.release()
+    cv2.destroyAllWindows()
+    print("Cancelado.")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -265,6 +265,7 @@ class PqsbOfflineSigner(tk.Tk):
         ttk.Button(buttons, text="Copiar transação", command=lambda: self._copy(self.raw_var.get())).pack(side="left", padx=8)
         ttk.Button(buttons, text="Copiar txid", command=lambda: self._copy(self.txid_var.get())).pack(side="left")
         ttk.Button(buttons, text="Ler QR da wallet", command=self.scan_wallet_qr).pack(side="left", padx=8)
+        ttk.Button(buttons, text="Carregar QR do Windows", command=self.load_windows_qr).pack(side="left", padx=8)
         ttk.Button(buttons, text="Mostrar QR da transação", command=self.show_tx_qr).pack(side="left")
 
         ttk.Label(self, text="Log").pack(anchor="w", **pad)
@@ -348,6 +349,21 @@ class PqsbOfflineSigner(tk.Tk):
     def scan_wallet_qr(self) -> None:
         self._log("Abrindo câmera para ler QR codes...")
         threading.Thread(target=self._scan_wallet_qr_worker, daemon=True).start()
+
+    def load_windows_qr(self) -> None:
+        try:
+            username = subprocess.check_output(
+                ["cmd.exe", "/c", "echo %USERNAME%"],
+                text=True,
+                timeout=10,
+            ).strip()
+            path = pathlib.Path(f"/mnt/c/Users/{username}/Downloads/pqsb-qr-payload.json")
+            if not path.is_file():
+                raise ValueError(f"Não achei {path}. Execute camera_qr_windows.bat no Windows primeiro.")
+            payload = path.read_text(encoding="utf-8")
+            self._apply_scanned_payload(payload)
+        except Exception as exc:
+            messagebox.showerror("QR do Windows", str(exc))
 
     def _scan_wallet_qr_worker(self) -> None:
         try:

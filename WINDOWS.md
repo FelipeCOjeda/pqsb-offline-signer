@@ -71,3 +71,12 @@ automaticamente. No modo offline, cole o funding hex.
 
 Sim. Depois de instalar o PQSB, o solver e o verifier, o GUI assina sem
 internet. No modo offline, cole o funding hex manualmente.
+
+## Usar a câmera do Windows
+
+Como o WSL2 não acessa a webcam, use o helper nativo do Windows:
+
+1. Execute `install-windows-camera.bat`.
+2. Execute `camera_qr_windows.bat`.
+3. Mostre os QR codes da wallet.
+4. No signer WSL, clique em **Carregar QR do Windows**.
