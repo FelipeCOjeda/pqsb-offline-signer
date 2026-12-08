@@ -182,7 +182,7 @@ def find_lock_output(raw_hex: str, lock_script_hex: str) -> tuple[str, int]:
 class PqsbOfflineSigner(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("PQSB Offline Signer")
+        self.title("PQSB Offline Signer v3")
         self.geometry("820x720")
         self.minsize(720, 640)
 
