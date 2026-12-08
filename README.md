@@ -24,12 +24,13 @@ python3 pqsb_offline_signer.py
 ## O que ele pede
 
 - Pasta do PQSB.
-- `lock.json` do cofre.
+- Cole o `lock.json` do cofre.
+- Cole o funding hex se estiver offline, ou use **Atualizar saldo online**.
 - Endereço de destino.
 - Taxa em sats.
 
 Ao carregar o lock, o app tenta buscar o saldo online e baixa o funding
-automaticamente. Se estiver offline, use o botão **Funding manual (offline)**.
+automaticamente. Se estiver offline, cole o funding hex manualmente.
 O `txid:vout` e o valor são identificados automaticamente.
 
 Depois de assinar, ele mostra a transação em hex e o txid para transmissão

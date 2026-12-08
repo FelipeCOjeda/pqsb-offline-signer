@@ -183,14 +183,15 @@ class PqsbOfflineSigner(tk.Tk):
         self.minsize(720, 640)
 
         self.repo_var = tk.StringVar(value=str(pathlib.Path.home() / "PQSB" / "pqai-btc-everything" / "implementation-app"))
-        self.lock_var = tk.StringVar()
-        self.funding_var = tk.StringVar()
         self.dest_var = tk.StringVar()
         self.fee_var = tk.StringVar()
         self.detected_var = tk.StringVar(value="")
         self.utxo_var = tk.StringVar(value="")
         self.utxos = []
-        self.auto_funding_path = None
+        self.lock_text = None
+        self.funding_text = None
+        self.lock_temp_path = None
+        self.funding_temp_path = None
         self.raw_var = tk.StringVar()
         self.txid_var = tk.StringVar()
 
@@ -202,16 +203,23 @@ class PqsbOfflineSigner(tk.Tk):
         form = ttk.Frame(self)
         form.pack(fill="x", **pad)
 
-        self._file_row(form, 0, "Caminho do PQSB (implementation-app)", self.repo_var, directory=True)
-        self._file_row(form, 1, "lock.json do cofre", self.lock_var, filetypes=[("JSON", "*.json")], on_select=lambda: self.after(100, self.load_balance_online))
+        self._label_entry(form, 0, "Caminho do PQSB", self.repo_var)
 
-        self._label_entry(form, 2, "Endereço de destino", self.dest_var)
-        self._label_entry(form, 3, "Taxa total (sats)", self.fee_var)
+        ttk.Label(form, text="Cole o lock.json").grid(row=1, column=0, sticky="w", padx=8, pady=4)
+        self.lock_text = scrolledtext.ScrolledText(form, height=9, width=90)
+        self.lock_text.grid(row=1, column=1, columnspan=2, sticky="ew", padx=8, pady=4)
+        form.columnconfigure(1, weight=1)
+
+        ttk.Label(form, text="Funding hex (opcional se online)").grid(row=2, column=0, sticky="w", padx=8, pady=4)
+        self.funding_text = scrolledtext.ScrolledText(form, height=5, width=90)
+        self.funding_text.grid(row=2, column=1, columnspan=2, sticky="ew", padx=8, pady=4)
+
+        self._label_entry(form, 3, "Endereço de destino", self.dest_var)
+        self._label_entry(form, 4, "Taxa total (sats)", self.fee_var)
 
         online = ttk.Frame(self)
         online.pack(fill="x", **pad)
         ttk.Button(online, text="Atualizar saldo online", command=self.load_balance_online).pack(side="left")
-        ttk.Button(online, text="Funding manual (offline)", command=self.load_funding_manual).pack(side="left", padx=8)
         ttk.Combobox(online, textvariable=self.utxo_var, state="readonly", width=110).pack(side="left", padx=8, fill="x", expand=True)
         self.utxo_combo = online.winfo_children()[-1]
         self.utxo_combo.bind("<<ComboboxSelected>>", lambda _event: self._select_online_utxo(self.utxo_combo.current()))
@@ -274,12 +282,8 @@ class PqsbOfflineSigner(tk.Tk):
         self.update()
 
     def load_balance_online(self) -> None:
-        lock_path = pathlib.Path(self.lock_var.get().strip()).expanduser()
-        if not lock_path.is_file():
-            messagebox.showerror("Lock ausente", "Selecione o lock.json antes de buscar o saldo.")
-            return
         try:
-            lock_data = json.loads(lock_path.read_text())
+            lock_data = self._lock_data_from_text()
             address = p2wsh_address(lock_data["script"])
             with urllib.request.urlopen(f"https://mempool.space/api/address/{address}/utxo", timeout=20) as resp:
                 utxos = json.loads(resp.read().decode())
@@ -301,13 +305,11 @@ class PqsbOfflineSigner(tk.Tk):
         except Exception as exc:
             messagebox.showerror("Falha ao buscar saldo", str(exc))
 
-    def load_funding_manual(self) -> None:
-        value = filedialog.askopenfilename(title="Selecione o funding transaction em hex", filetypes=[("Hex", "*.hex *.txt")])
-        if not value:
-            return
-        self.funding_var.set(value)
-        self.auto_funding_path = pathlib.Path(value)
-        self._log(f"Funding manual carregado: {value}")
+    def _lock_data_from_text(self) -> dict:
+        raw = self.lock_text.get("1.0", "end").strip()
+        if not raw:
+            raise ValueError("Cole o lock.json antes de continuar.")
+        return json.loads(raw)
 
     def _select_online_utxo(self, index: int) -> None:
         if not self.utxos:
@@ -318,11 +320,8 @@ class PqsbOfflineSigner(tk.Tk):
         self.detected_var.set(f"{outpoint} · {amount} sats")
         with urllib.request.urlopen(f"https://mempool.space/api/tx/{utxo['txid']}/hex", timeout=20) as resp:
             funding_hex = resp.read().decode().strip()
-        handle = tempfile.NamedTemporaryFile("w", delete=False, suffix=".hex")
-        handle.write(funding_hex)
-        handle.close()
-        self.auto_funding_path = pathlib.Path(handle.name)
-        self.funding_var.set("")
+        self.funding_text.delete("1.0", "end")
+        self.funding_text.insert("1.0", funding_hex)
         self._log(f"Funding carregado online: {outpoint}")
 
     def _log(self, text: str) -> None:
@@ -333,14 +332,6 @@ class PqsbOfflineSigner(tk.Tk):
 
     def sign(self) -> None:
         repo = pathlib.Path(self.repo_var.get().strip()).expanduser()
-        lock_path = pathlib.Path(self.lock_var.get().strip()).expanduser()
-        manual_funding = self.funding_var.get().strip()
-        if manual_funding:
-            funding_path = pathlib.Path(manual_funding).expanduser()
-        elif self.auto_funding_path and self.auto_funding_path.is_file():
-            funding_path = self.auto_funding_path
-        else:
-            funding_path = None
         destination = self.dest_var.get().strip()
 
         try:
@@ -352,12 +343,6 @@ class PqsbOfflineSigner(tk.Tk):
         if not repo.is_dir() or not (repo / "qsb2").is_dir():
             messagebox.showerror("PQSB não encontrado", "Informe a pasta implementation-app do repositório PQSB.")
             return
-        if not lock_path.is_file():
-            messagebox.showerror("Lock ausente", "Selecione o lock.json do cofre.")
-            return
-        if funding_path is None or not funding_path.is_file():
-            messagebox.showerror("Funding ausente", "Selecione o funding ou use Buscar saldo online.")
-            return
         if not destination:
             messagebox.showerror("Destino ausente", "Informe o endereço de destino.")
             return
@@ -366,9 +351,13 @@ class PqsbOfflineSigner(tk.Tk):
             return
 
         try:
-            lock_data = __import__("json").loads(lock_path.read_text())
+            lock_data = self._lock_data_from_text()
+            lock_path = self._write_temp(lock_data, "lock", ".json")
             lock_script_hex = lock_data["script"]
-            funding_raw = funding_path.read_text().strip()
+            funding_raw = self.funding_text.get("1.0", "end").strip()
+            if not funding_raw:
+                raise ValueError("Cole o funding hex ou clique em Atualizar saldo online.")
+            funding_path = self._write_temp(funding_raw, "funding", ".hex")
             outpoint, amount = find_lock_output(funding_raw, lock_script_hex)
         except Exception as exc:
             messagebox.showerror("Não consegui identificar o UTXO", str(exc))
@@ -384,6 +373,15 @@ class PqsbOfflineSigner(tk.Tk):
         self.txid_var.set("")
         self._log("Iniciando assinatura PQSB...")
         threading.Thread(target=self._run, args=(repo, lock_path, funding_path, outpoint, amount, destination, fee), daemon=True).start()
+
+    def _write_temp(self, content, prefix: str, suffix: str) -> pathlib.Path:
+        handle = tempfile.NamedTemporaryFile("w", delete=False, prefix=prefix, suffix=suffix)
+        if isinstance(content, dict):
+            handle.write(json.dumps(content))
+        else:
+            handle.write(content)
+        handle.close()
+        return pathlib.Path(handle.name)
 
     def _run(
         self,

@@ -55,11 +55,12 @@ No campo **Pasta do PQSB**, use:
 
 Os outros campos são:
 
-- lock.json
+- lock.json colado no campo de texto
+- funding hex, ou use **Atualizar saldo online**
 - destino
 - taxa
 
 O outpoint e o valor são identificados automaticamente.
 
 Ao carregar o lock, o saldo é consultado online e o funding é baixado
-automaticamente. No modo offline, use **Funding manual**.
+automaticamente. No modo offline, cole o funding hex.
