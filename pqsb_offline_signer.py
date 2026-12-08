@@ -12,11 +12,36 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 import hashlib
 import json
 import math
+import base64
 import tempfile
 import urllib.request
 
 
 CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+QR_PREFIX = "PQSB1"
+
+
+def decode_qr_frame(text: str):
+    parts = text.strip().split("|")
+    if len(parts) != 4 or parts[0] != QR_PREFIX:
+        return None
+    try:
+        total = int(parts[1])
+        index = int(parts[2])
+        if not (0 <= index < total):
+            return None
+        return index, total, base64.b64decode(parts[3])
+    except Exception:
+        return None
+
+
+def encode_qr_frames(payload: str, chunk_size: int = 700):
+    data = payload.encode("utf-8")
+    chunks = [data[i:i + chunk_size] for i in range(0, len(data), chunk_size)]
+    return [
+        f"{QR_PREFIX}|{len(chunks)}|{i}|{base64.b64encode(chunk).decode('ascii')}"
+        for i, chunk in enumerate(chunks)
+    ]
 
 
 def clean_hex(value: str) -> str:
@@ -239,6 +264,8 @@ class PqsbOfflineSigner(tk.Tk):
         ttk.Button(buttons, text="Assinar offline", command=self.sign).pack(side="left")
         ttk.Button(buttons, text="Copiar transação", command=lambda: self._copy(self.raw_var.get())).pack(side="left", padx=8)
         ttk.Button(buttons, text="Copiar txid", command=lambda: self._copy(self.txid_var.get())).pack(side="left")
+        ttk.Button(buttons, text="Ler QR da wallet", command=self.scan_wallet_qr).pack(side="left", padx=8)
+        ttk.Button(buttons, text="Mostrar QR da transação", command=self.show_tx_qr).pack(side="left")
 
         ttk.Label(self, text="Log").pack(anchor="w", **pad)
         self.log = scrolledtext.ScrolledText(self, height=14, state="disabled")
@@ -317,6 +344,94 @@ class PqsbOfflineSigner(tk.Tk):
             self._log("Copiado para a área de transferência.")
         else:
             messagebox.showwarning("Não copiei", "Não encontrei uma forma de copiar no clipboard do sistema.")
+
+    def scan_wallet_qr(self) -> None:
+        self._log("Abrindo câmera para ler QR codes...")
+        threading.Thread(target=self._scan_wallet_qr_worker, daemon=True).start()
+
+    def _scan_wallet_qr_worker(self) -> None:
+        try:
+            import cv2
+        except Exception:
+            self.after(0, messagebox.showerror, "OpenCV ausente", "Instale as dependências: pip install -r requirements.txt")
+            return
+
+        cap = cv2.VideoCapture(0)
+        if not cap.isOpened():
+            self.after(0, messagebox.showerror, "Câmera indisponível", "Não consegui abrir a câmera.")
+            return
+
+        frames = {}
+        detector = cv2.QRCodeDetector()
+        self.after(0, self._log, "Mostre os QR codes da wallet, um por vez.")
+        try:
+            while True:
+                ret, frame = cap.read()
+                if not ret:
+                    continue
+                data, _, _ = detector.detectAndDecode(frame)
+                if data:
+                    decoded = decode_qr_frame(data)
+                    if decoded:
+                        index, total, chunk = decoded
+                        frames[index] = chunk
+                        self.after(0, self._log, f"Frame {len(frames)}/{total} recebido")
+                        if len(frames) == total:
+                            payload = b"".join(frames[i] for i in range(total)).decode("utf-8")
+                            self.after(0, self._apply_scanned_payload, payload)
+                            break
+                if cv2.waitKey(1) & 0xFF == 27:
+                    break
+        finally:
+            cap.release()
+            cv2.destroyAllWindows()
+
+    def _apply_scanned_payload(self, payload: str) -> None:
+        self.lock_text.delete("1.0", "end")
+        self.lock_text.insert("1.0", payload)
+        self._log("QR lido. Se for o pacote da wallet, use Atualizar saldo online.")
+        try:
+            self.load_balance_online()
+        except Exception as exc:
+            self._log(f"Não consegui atualizar saldo automaticamente: {exc}")
+
+    def show_tx_qr(self) -> None:
+        raw = self.raw_var.get().strip()
+        if not raw:
+            messagebox.showwarning("Nada para exibir", "Assine uma transação antes.")
+            return
+        try:
+            import qrcode
+            from PIL import Image, ImageTk
+        except Exception:
+            messagebox.showerror("Dependência ausente", "Instale as dependências: pip install -r requirements.txt")
+            return
+
+        frames = encode_qr_frames(raw)
+        top = tk.Toplevel(self)
+        top.title("QR da transação")
+        top.geometry("560x640")
+        image_label = ttk.Label(top)
+        image_label.pack(padx=16, pady=16)
+        info = ttk.Label(top, text="")
+        info.pack()
+        state = {"index": 0}
+
+        def render():
+            text = frames[state["index"]]
+            img = qrcode.make(text).convert("RGB")
+            img = img.resize((480, 480))
+            photo = ImageTk.PhotoImage(img)
+            image_label.configure(image=photo)
+            image_label.image = photo
+            info.configure(text=f"Frame {state['index'] + 1}/{len(frames)}")
+
+        def next_frame():
+            state["index"] = (state["index"] + 1) % len(frames)
+            render()
+
+        ttk.Button(top, text="Próximo", command=next_frame).pack(pady=8)
+        render()
 
     def load_balance_online(self) -> None:
         try:

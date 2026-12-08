@@ -8,7 +8,7 @@ echo Clonando o repositorio PQSB...
 wsl -d Ubuntu -- bash -lc "cd ~ && rm -rf PQSB && git clone https://github.com/EspressoSystems/PQSB.git && cd PQSB/pqai-btc-everything/implementation-app && solver/build.sh && source ~/.cargo/env && cd verifier && cargo build --release"
 
 echo Clonando o PQSB Offline Signer...
-wsl -d Ubuntu -- bash -lc "cd ~ && rm -rf pqsb-offline-signer && git clone https://github.com/FelipeCOjeda/pqsb-offline-signer.git"
+wsl -d Ubuntu -- bash -lc "cd ~ && rm -rf pqsb-offline-signer && git clone https://github.com/FelipeCOjeda/pqsb-offline-signer.git && cd pqsb-offline-signer && python3 -m pip install -r requirements.txt"
 
 echo.
 echo Pronto. Agora execute run-windows.bat para abrir o assinador.
