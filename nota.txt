@@ -1,0 +1,22 @@
+PQSB Offline Signer - anotacao de commit
+
+Data: 2026-12-11
+Commit: 368c21c
+Mensagem: Substituir camera/QR do Windows por carregamento de arquivo
+
+Repositorio: https://github.com/FelipeCOjeda/pqsb-offline-signer.git
+
+Alteracoes:
+- README.md
+- WINDOWS.md
+- install-windows.bat
+- pqsb_offline_signer.py
+
+Removidos:
+- camera_qr_windows.py
+- camera_qr_windows.bat
+- install-windows-camera.bat
+
+Resumo:
+- No Windows/WSL2, o signer agora carrega apenas arquivo JSON, sem camera e sem QR.
+- O QR continua disponivel apenas em Linux nativo, onde a camera funciona.
