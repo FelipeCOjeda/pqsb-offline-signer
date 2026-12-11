@@ -55,10 +55,9 @@ saldo e o funding automaticamente. Sem internet, basta colar o funding hex.
 Use os arquivos `install-windows.bat` e `run-windows.bat`. Veja
 [`WINDOWS.md`](WINDOWS.md).
 
-## Câmera no Windows
+No Windows/WSL2 não usamos câmera nem QR. Transfira o arquivo JSON exportado
+pela carteira para a máquina Windows (pasta compartilhada, e-mail, cabo etc.)
+e no signer clique em **Carregar arquivo...**.
 
-O WSL2 não enxerga a webcam do Windows. Para usar a câmera:
-
-1. No Windows, execute `install-windows-camera.bat`.
-2. Execute `camera_qr_windows.bat` para ler os QR codes da wallet.
-3. No signer WSL, clique em **Carregar QR do Windows**.
+O QR continua disponível apenas quando o signer roda em Linux nativo, onde a
+câmera funciona normalmente.

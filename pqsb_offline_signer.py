@@ -13,12 +13,22 @@ import hashlib
 import json
 import math
 import base64
+import os
 import tempfile
 import urllib.request
 
 
 CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
 QR_PREFIX = "PQSB1"
+
+
+def is_wsl() -> bool:
+    if os.environ.get("WSL_DISTRO_NAME"):
+        return True
+    try:
+        return "microsoft" in pathlib.Path("/proc/version").read_text(encoding="utf-8").lower()
+    except Exception:
+        return False
 
 
 def decode_qr_frame(text: str):
@@ -264,8 +274,9 @@ class PqsbOfflineSigner(tk.Tk):
         ttk.Button(buttons, text="Assinar offline", command=self.sign).pack(side="left")
         ttk.Button(buttons, text="Copiar transação", command=lambda: self._copy(self.raw_var.get())).pack(side="left", padx=8)
         ttk.Button(buttons, text="Copiar txid", command=lambda: self._copy(self.txid_var.get())).pack(side="left")
-        ttk.Button(buttons, text="Ler QR da wallet", command=self.scan_wallet_qr).pack(side="left", padx=8)
-        ttk.Button(buttons, text="Carregar QR do Windows", command=self.load_windows_qr).pack(side="left", padx=8)
+        ttk.Button(buttons, text="Carregar arquivo...", command=self.load_payload_file).pack(side="left", padx=8)
+        if not is_wsl():
+            ttk.Button(buttons, text="Ler QR da wallet", command=self.scan_wallet_qr).pack(side="left", padx=8)
         ttk.Button(buttons, text="Mostrar QR da transação", command=self.show_tx_qr).pack(side="left")
 
         ttk.Label(self, text="Log").pack(anchor="w", **pad)
@@ -350,20 +361,18 @@ class PqsbOfflineSigner(tk.Tk):
         self._log("Abrindo câmera para ler QR codes...")
         threading.Thread(target=self._scan_wallet_qr_worker, daemon=True).start()
 
-    def load_windows_qr(self) -> None:
+    def load_payload_file(self) -> None:
+        path = filedialog.askopenfilename(
+            title="Carregar pedido ou lock PQSB",
+            filetypes=[("JSON", "*.json"), ("Todos os arquivos", "*.*")],
+        )
+        if not path:
+            return
         try:
-            username = subprocess.check_output(
-                ["cmd.exe", "/c", "echo %USERNAME%"],
-                text=True,
-                timeout=10,
-            ).strip()
-            path = pathlib.Path(f"/mnt/c/Users/{username}/Downloads/pqsb-qr-payload.json")
-            if not path.is_file():
-                raise ValueError(f"Não achei {path}. Execute camera_qr_windows.bat no Windows primeiro.")
-            payload = path.read_text(encoding="utf-8")
+            payload = pathlib.Path(path).read_text(encoding="utf-8")
             self._apply_scanned_payload(payload)
         except Exception as exc:
-            messagebox.showerror("QR do Windows", str(exc))
+            messagebox.showerror("Arquivo inválido", str(exc))
 
     def _scan_wallet_qr_worker(self) -> None:
         try:
@@ -421,12 +430,12 @@ class PqsbOfflineSigner(tk.Tk):
             self.funding_text.delete("1.0", "end")
             self.funding_text.insert("1.0", str(data.get("funding_hex", "")))
             self.detected_var.set(f"{data.get('outpoint', '')} · {data.get('amount_sats', '')} sats")
-            self._log("Pedido PQSB carregado do QR.")
+            self._log("Pedido PQSB carregado.")
             return
 
         self.lock_text.delete("1.0", "end")
         self.lock_text.insert("1.0", payload)
-        self._log("QR lido. Se for o pacote da wallet, use Atualizar saldo online.")
+        self._log("Payload lido. Se for o pacote da wallet, use Atualizar saldo online.")
         try:
             self.load_balance_online()
         except Exception as exc:
