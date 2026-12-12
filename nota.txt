@@ -1,12 +1,14 @@
-PQSB Offline Signer - anotacao de commit
+PQSB Offline Signer - anotacao de commits
 
-Data: 2026-12-11
-Commit: 368c21c
-Mensagem: Substituir camera/QR do Windows por carregamento de arquivo
+Data: 2026-12-12
 
 Repositorio: https://github.com/FelipeCOjeda/pqsb-offline-signer.git
 
-Alteracoes:
+Commits recentes:
+- 368c21c Substituir camera/QR do Windows por carregamento de arquivo
+- a5ed681 Adiciona nota de commit em nota.txt
+
+Alteracoes do commit 368c21c:
 - README.md
 - WINDOWS.md
 - install-windows.bat
